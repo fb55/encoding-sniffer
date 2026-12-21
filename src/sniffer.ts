@@ -197,6 +197,9 @@ export interface SnifferOptions {
     defaultEncoding?: string;
 }
 
+/** Marks the sniffer that `getEncoding` reads. Nothing else can reset its result type. */
+const wholeInput = Symbol("wholeInput");
+
 /** Incremental HTML encoding sniffer following the WHATWG algorithm. */
 export class Sniffer {
     /** The maximum number of bytes to sniff. */
@@ -264,6 +267,14 @@ export class Sniffer {
                       : encoding;
 
             this.resultType = type;
+
+            if (
+                (type === ResultType.BOM || type === ResultType.META_TAG) &&
+                Object.hasOwn(this, wholeInput)
+            ) {
+                // Nothing later in the buffer can change the result.
+                this.offset = this.maxBytes;
+            }
         }
     }
 
@@ -1181,6 +1192,7 @@ export function getEncoding(
     options?: SnifferOptions,
 ): string {
     const sniffer = new Sniffer(options);
+    (sniffer as Sniffer & { [wholeInput]?: true })[wholeInput] = true;
     sniffer.write(buffer);
     return sniffer.encoding;
 }
