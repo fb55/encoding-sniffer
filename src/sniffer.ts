@@ -1,4 +1,4 @@
-import { labelToName } from "@exodus/bytes/encoding.js";
+import { isomorphicEncode, labelToName } from "@exodus/bytes/encoding.js";
 
 // https://html.spec.whatwg.org/multipage/syntax.html#prescan-a-byte-stream-to-determine-its-encoding
 
@@ -123,14 +123,6 @@ const END_OF_UNQUOTED_ATTRIBUTE_VALUE = new Set([
     Chars.GT,
 ]);
 
-function toUint8Array(inputString: string): Uint8Array {
-    const array = new Uint8Array(inputString.length);
-    for (let index = 0; index < inputString.length; index++) {
-        array[index] = inputString.charCodeAt(index);
-    }
-    return array;
-}
-
 /** Byte sequences used while sniffing and parsing metadata. */
 export const STRINGS: {
     UTF8_BOM: Uint8Array;
@@ -153,15 +145,15 @@ export const STRINGS: {
     UTF16BE_BOM: new Uint8Array([0xfe, 0xff]),
     UTF16LE_XML_PREFIX: new Uint8Array([0x3c, 0x0, 0x3f, 0x0, 0x78, 0x0]),
     UTF16BE_XML_PREFIX: new Uint8Array([0x0, 0x3c, 0x0, 0x3f, 0x0, 0x78]),
-    XML_DECLARATION: toUint8Array("<?xml"),
-    ENCODING: toUint8Array("encoding"),
-    META: toUint8Array("meta"),
-    HTTP_EQUIV: toUint8Array("http-equiv"),
-    CONTENT: toUint8Array("content"),
-    CONTENT_TYPE: toUint8Array("content-type"),
-    CHARSET: toUint8Array("charset"),
-    COMMENT_START: toUint8Array("<!--"),
-    COMMENT_END: toUint8Array("-->"),
+    XML_DECLARATION: isomorphicEncode("<?xml"),
+    ENCODING: isomorphicEncode("encoding"),
+    META: isomorphicEncode("meta"),
+    HTTP_EQUIV: isomorphicEncode("http-equiv"),
+    CONTENT: isomorphicEncode("content"),
+    CONTENT_TYPE: isomorphicEncode("content-type"),
+    CHARSET: isomorphicEncode("charset"),
+    COMMENT_START: isomorphicEncode("<!--"),
+    COMMENT_END: isomorphicEncode("-->"),
 };
 
 function isAsciiAlpha(c: number): boolean {
