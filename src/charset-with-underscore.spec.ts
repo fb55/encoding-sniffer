@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { ResultType, Sniffer } from "./sniffer.js";
 
 const XML_ENCODING = "<?xml encoding='Shift_JIS'>";

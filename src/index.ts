@@ -1,6 +1,7 @@
 import { Transform, type TransformCallback } from "node:stream";
 
 import { TextDecoder } from "@exodus/bytes/encoding.js";
+
 import { DEFAULT_MAX_BYTES } from "./constants.js";
 import { getEncoding, Sniffer, type SnifferOptions } from "./sniffer.js";
 

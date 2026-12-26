@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { getEncoding, ResultType, Sniffer, STRINGS } from "./sniffer.js";
 
 const XML_ENCODING = "<?xml encoding='utf-16'>";

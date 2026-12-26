@@ -2,7 +2,9 @@ import { createReadStream, promises as fs, readdirSync } from "node:fs";
 import path from "node:path";
 import type { Readable } from "node:stream";
 import { setTimeout } from "node:timers/promises";
+
 import { describe, expect, it } from "vitest";
+
 import { DecodeStream } from "./index.js";
 
 async function getStream(stream: Readable): Promise<string> {

@@ -1,4 +1,5 @@
 import { isomorphicEncode, labelToName } from "@exodus/bytes/encoding.js";
+
 import { DEFAULT_MAX_BYTES } from "./constants.js";
 
 // https://html.spec.whatwg.org/multipage/syntax.html#prescan-a-byte-stream-to-determine-its-encoding
@@ -244,9 +245,9 @@ export class Sniffer {
     }
 
     private setResult(label: string, type: ResultType): void {
-        if (
-            !(this.resultType === ResultType.DEFAULT || this.resultType > type)
-        ) {
+        if (!(
+            this.resultType === ResultType.DEFAULT || this.resultType > type
+        )) {
             return;
         }
 
