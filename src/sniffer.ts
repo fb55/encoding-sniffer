@@ -900,9 +900,8 @@ export class Sniffer {
     }
 
     write(buffer: Uint8Array): void {
-        let index = 0;
         for (
-            ;
+            let index = 0;
             index < buffer.length && this.offset + index < this.maxBytes;
             index++
         ) {
@@ -1167,7 +1166,7 @@ export class Sniffer {
             }
         }
 
-        this.offset += index;
+        this.offset += buffer.length;
     }
 }
 
