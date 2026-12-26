@@ -8,7 +8,7 @@ const META_CONTENT =
 const META_CHARSET = "<meta charset=Shift_JIS>";
 
 describe("Sniffer", () => {
-    it("should recognize XML ", () => {
+    it("should recognize XML", () => {
         const sniffer = new Sniffer();
         sniffer.write(Buffer.from(XML_ENCODING));
         expect(sniffer.encoding).toBe("Shift_JIS");

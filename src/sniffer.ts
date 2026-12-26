@@ -115,8 +115,13 @@ const enum Chars {
     LowerZ = 0x7a,
 }
 
-const SPACE_CHARACTERS = new Set([Chars.SPACE, Chars.LF, Chars.CR, Chars.TAB]);
-const END_OF_UNQUOTED_ATTRIBUTE_VALUE = new Set([
+const SPACE_CHARACTERS = new Set<number>([
+    Chars.SPACE,
+    Chars.LF,
+    Chars.CR,
+    Chars.TAB,
+]);
+const END_OF_UNQUOTED_ATTRIBUTE_VALUE = new Set<number>([
     Chars.SPACE,
     Chars.LF,
     Chars.CR,
@@ -206,10 +211,10 @@ export class Sniffer {
     /**
      * Indicates if the `http-equiv` is `content-type`.
      *
-     * Initially `null`, a boolean when a value is found.
+     * Initially `undefined`, a boolean when a value is found.
      */
-    private gotPragma: boolean | null = null;
-    private needsPragma: string | null = null;
+    private gotPragma: boolean | undefined;
+    private needsPragma: string | undefined;
 
     private inMetaTag = false;
     private quoteCharacter = 0;
@@ -390,7 +395,7 @@ export class Sniffer {
      *  - A closing tag
      *  - `<!--`
      *  - An XML declaration
-     * @param c Current character code point.
+     * @param c - Current character code point.
      */
     private stateBeforeTagName(c: number): void {
         if (isAsciiAlpha(c)) {
@@ -400,7 +405,7 @@ export class Sniffer {
             } else {
                 this.state = State.TagNameOther;
             }
-        } else
+        } else {
             switch (c) {
                 case Chars.SLASH: {
                     this.state = State.BeforeCloseTagName;
@@ -423,6 +428,7 @@ export class Sniffer {
                     this.stateBeforeTag(c);
                 }
             }
+        }
     }
 
     private stateBeforeCloseTagName(c: number): void {
@@ -461,7 +467,7 @@ export class Sniffer {
 
     /**
      * Any section starting with `<!`, `<?`, `</`, without being a closing tag or comment.
-     * @param c Current character code point.
+     * @param c - Current character code point.
      */
     private stateWeirdTag(c: number): void {
         if (c === Chars.GT) {
@@ -473,8 +479,8 @@ export class Sniffer {
      * Advances the section, ignoring upper/lower case.
      *
      * Make sure the section has left-over characters before calling.
-     * @param section Current section of the encoding state machine.
-     * @param c Current character code point.
+     * @param section - Current section of the encoding state machine.
+     * @param c - Current character code point.
      * @returns `false` if we did not match the section.
      */
     private advanceSectionIC(section: Uint8Array, c: number): boolean {
@@ -485,8 +491,8 @@ export class Sniffer {
      * Advances the section.
      *
      * Make sure the section has left-over characters before calling.
-     * @param section Current section of the encoding state machine.
-     * @param c Current character code point.
+     * @param section - Current section of the encoding state machine.
+     * @param c - Current character code point.
      * @returns `false` if we did not match the section.
      */
     private advanceSection(section: Uint8Array, c: number): boolean {
@@ -506,8 +512,8 @@ export class Sniffer {
             }
         } else if (SPACE_CHARACTERS.has(c)) {
             this.inMetaTag = true;
-            this.gotPragma = null;
-            this.needsPragma = null;
+            this.gotPragma = undefined;
+            this.needsPragma = undefined;
             this.state = State.BeforeAttribute;
             return;
         }
@@ -659,7 +665,7 @@ export class Sniffer {
                     ? END_OF_UNQUOTED_ATTRIBUTE_VALUE.has(c)
                     : c === this.quoteCharacter
             ) {
-                if (this.needsPragma === null) {
+                if (this.needsPragma === undefined) {
                     this.gotPragma ??= true;
                 } else {
                     this.setResult(this.needsPragma, ResultType.META_TAG);
@@ -688,7 +694,7 @@ export class Sniffer {
 
         const encoding = String.fromCharCode(...this.attributeValue);
 
-        if (this.gotPragma) {
+        if (this.gotPragma === true) {
             this.setResult(encoding, ResultType.META_TAG);
         } else {
             // Don't override a previous result.
@@ -915,43 +921,36 @@ export class Sniffer {
                 case State.Begin: {
                     this.stateBegin(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.BOM16BE: {
                     this.stateBOM16BE(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.BOM16LE: {
                     this.stateBOM16LE(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.BOM8: {
                     this.stateBOM8(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.UTF16LE_XML_PREFIX: {
                     this.stateUTF16LE_XML_PREFIX(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.BeginLT: {
                     this.stateBeginLT(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.UTF16BE_XML_PREFIX: {
                     this.stateUTF16BE_XML_PREFIX(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.BeforeTag: {
@@ -966,205 +965,171 @@ export class Sniffer {
                         this.stateBeforeTag(Chars.LT);
                     }
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.BeforeTagName: {
                     this.stateBeforeTagName(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.BeforeCloseTagName: {
                     this.stateBeforeCloseTagName(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.CommentStart: {
                     this.stateCommentStart(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.CommentEnd: {
                     this.stateCommentEnd(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.TagNameMeta: {
                     this.stateTagNameMeta(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.TagNameOther: {
                     this.stateTagNameOther(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.XMLDeclaration: {
                     this.stateXMLDeclaration(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.XMLDeclarationBeforeEncoding: {
                     this.stateXMLDeclarationBeforeEncoding(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.XMLDeclarationAfterEncoding: {
                     this.stateXMLDeclarationAfterEncoding(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.XMLDeclarationBeforeValue: {
                     this.stateXMLDeclarationBeforeValue(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.XMLDeclarationValue: {
                     this.stateXMLDeclarationValue(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.WeirdTag: {
                     this.stateWeirdTag(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.BeforeAttribute: {
                     this.stateBeforeAttribute(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaAttribHttpEquiv: {
                     this.stateMetaAttribHttpEquiv(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaAttribHttpEquivValue: {
                     this.stateMetaAttribHttpEquivValue(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaAttribC: {
                     this.stateMetaAttribC(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaAttribContent: {
                     this.stateMetaAttribContent(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaAttribCharset: {
                     this.stateMetaAttribCharset(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaAttribAfterName: {
                     this.stateMetaAttribAfterName(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaContentValueQuotedBeforeEncoding: {
                     this.stateMetaContentValueQuotedBeforeEncoding(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaContentValueQuotedAfterEncoding: {
                     this.stateMetaContentValueQuotedAfterEncoding(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaContentValueQuotedBeforeValue: {
                     this.stateMetaContentValueQuotedBeforeValue(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaContentValueQuotedValueQuoted: {
                     this.stateMetaContentValueQuotedValueQuoted(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaContentValueQuotedValueUnquoted: {
                     this.stateMetaContentValueQuotedValueUnquoted(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaContentValueUnquotedBeforeEncoding: {
                     this.stateMetaContentValueUnquotedBeforeEncoding(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaContentValueUnquotedBeforeValue: {
                     this.stateMetaContentValueUnquotedBeforeValue(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaContentValueUnquotedValueQuoted: {
                     this.stateMetaContentValueUnquotedValueQuoted(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.MetaContentValueUnquotedValueUnquoted: {
                     this.stateMetaContentValueUnquotedValueUnquoted(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.AnyAttribName: {
                     this.stateAnyAttribName(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.AfterAttributeName: {
                     this.stateAfterAttributeName(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.BeforeAttributeValue: {
                     this.stateBeforeAttributeValue(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.AttributeValueQuoted: {
                     this.stateAttributeValueQuoted(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
                 case State.AttributeValueUnquoted: {
                     this.stateAttributeValueUnquoted(c);
 
-                    // eslint-disable-next-line unicorn/no-break-in-nested-loop
                     break;
                 }
             }
@@ -1176,8 +1141,9 @@ export class Sniffer {
 
 /**
  * Get the encoding for the passed buffer.
- * @param buffer Input bytes to inspect.
- * @param options Options that control this operation.
+ * @param buffer - Input bytes to inspect.
+ * @param options - Options that control this operation.
+ * @returns The name of the encoding.
  */
 export function getEncoding(
     buffer: Uint8Array,
