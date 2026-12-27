@@ -1,4 +1,5 @@
 import { isomorphicEncode, labelToName } from "@exodus/bytes/encoding.js";
+import { DEFAULT_MAX_BYTES } from "./constants.js";
 
 // https://html.spec.whatwg.org/multipage/syntax.html#prescan-a-byte-stream-to-determine-its-encoding
 
@@ -218,7 +219,7 @@ export class Sniffer {
     resultType: ResultType = ResultType.DEFAULT;
 
     constructor({
-        maxBytes = 1024,
+        maxBytes = DEFAULT_MAX_BYTES,
         userEncoding,
         transportLayerEncodingLabel,
         defaultEncoding,
