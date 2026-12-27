@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ResultType, Sniffer, STRINGS } from "./sniffer.js";
+import { getEncoding, ResultType, Sniffer, STRINGS } from "./sniffer.js";
 
 const XML_ENCODING = "<?xml encoding='utf-16'>";
 const META_CONTENT =
@@ -20,6 +20,47 @@ describe("Sniffer", () => {
         sniffer.write(Buffer.from(META_CHARSET));
         expect(sniffer.encoding).toBe("ISO-8859-2");
         expect(sniffer.resultType).toBe(ResultType.META_TAG);
+    });
+
+    it("should recognize another charset after resetting the result type", () => {
+        const sniffer = new Sniffer();
+        sniffer.write(Buffer.from("<meta charset=utf-8>"));
+        sniffer.resultType = ResultType.DEFAULT;
+        sniffer.write(Buffer.from(META_CHARSET));
+        expect(sniffer.encoding).toBe("ISO-8859-2");
+        expect(sniffer.resultType).toBe(ResultType.META_TAG);
+    });
+
+    it("should keep looking after a meta tag with an unknown charset", () => {
+        const buffer = Buffer.from(`<meta charset=bogus>${META_CHARSET}`);
+        expect(getEncoding(buffer)).toBe("ISO-8859-2");
+    });
+
+    it("should let a meta charset override an XML declaration", () => {
+        const buffer = Buffer.from(`${XML_ENCODING}${META_CHARSET}`);
+        expect(getEncoding(buffer)).toBe("ISO-8859-2");
+    });
+
+    it.each([
+        ["a byte order mark", "\u{FEFF}"],
+        ["a meta charset", "<meta charset=utf-8>"],
+    ])("should stop reading the buffer after %s", (_, prefix) => {
+        const bytes = Buffer.from(`${prefix}${"<p>Tea</p>".repeat(100)}`);
+        let reads = 0;
+        const buffer = new Proxy(bytes, {
+            get(target, key): unknown {
+                if (
+                    typeof key === "string" &&
+                    Number.isSafeInteger(Number(key))
+                ) {
+                    reads++;
+                }
+                const value: unknown = Reflect.get(target, key);
+                return typeof value === "function" ? value.bind(target) : value;
+            },
+        });
+        expect(getEncoding(buffer)).toBe("UTF-8");
+        expect(reads).toBe(Buffer.byteLength(prefix));
     });
 
     it("should recognize HTML meta tag charset, upper", () => {
