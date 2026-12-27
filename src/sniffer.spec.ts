@@ -66,6 +66,14 @@ describe("Sniffer", () => {
         expect(sniffer.resultType).toBe(ResultType.DEFAULT);
     });
 
+    it("should sniff up to maxBytes when text and a tag arrive in separate writes", () => {
+        const sniffer = new Sniffer({ maxBytes: 3 + META_CHARSET.length });
+        sniffer.write(Buffer.from("abc"));
+        sniffer.write(Buffer.from(META_CHARSET));
+        expect(sniffer.encoding).toBe("ISO-8859-2");
+        expect(sniffer.resultType).toBe(ResultType.META_TAG);
+    });
+
     it("should recognize HTML meta tag http-equiv, with additional content", () => {
         const sniffer = new Sniffer();
         sniffer.write(
