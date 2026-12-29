@@ -31,8 +31,7 @@
     "types": "./dist/index.d.ts",
     "files": [
         "dist",
-        "src",
-        "!**/*.spec.ts"
+        "!**/*.map"
     ],
     "scripts": {
         "build": "tsc",
