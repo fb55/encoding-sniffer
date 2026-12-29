@@ -4,73 +4,6 @@ import { DEFAULT_MAX_BYTES } from "./constants.js";
 
 // https://html.spec.whatwg.org/multipage/syntax.html#prescan-a-byte-stream-to-determine-its-encoding
 
-const enum State {
-    // Before anything starts; can be any of BOM, UTF-16 XML declarations or meta tags
-    Begin,
-    // Inside of a BOM
-    BOM16BE,
-    BOM16LE,
-    BOM8,
-    // XML prefix
-    UTF16LE_XML_PREFIX,
-    BeginLT,
-    UTF16BE_XML_PREFIX,
-    // Waiting for opening `<`
-    BeforeTag,
-    // After the opening `<`
-    BeforeTagName,
-    // After `</`
-    BeforeCloseTagName,
-    // Beginning of a comment
-    CommentStart,
-    // End of a comment
-    CommentEnd,
-    // A tag name that could be `meta`
-    TagNameMeta,
-    // A tag name that is not `meta`
-    TagNameOther,
-    // XML declaration
-    XMLDeclaration,
-    XMLDeclarationBeforeEncoding,
-    XMLDeclarationAfterEncoding,
-    XMLDeclarationBeforeValue,
-    XMLDeclarationValue,
-    // Anything that looks like a tag, but doesn't fit in the above categories
-    WeirdTag,
-
-    BeforeAttribute,
-
-    /*
-     * Attributes in meta tag — we compare them to our set here, and back out
-     * We care about four attributes: http-equiv, content-type, content, charset
-     */
-    MetaAttribHttpEquiv,
-    // The value has to be `content-type`
-    MetaAttribHttpEquivValue,
-    MetaAttribC,
-    MetaAttribContent,
-    MetaAttribCharset,
-    // Waiting for whitespace
-    MetaAttribAfterName,
-    MetaContentValueQuotedBeforeEncoding,
-    MetaContentValueQuotedAfterEncoding,
-    MetaContentValueQuotedBeforeValue,
-    MetaContentValueQuotedValueQuoted,
-    MetaContentValueQuotedValueUnquoted,
-    MetaContentValueUnquotedBeforeEncoding,
-    MetaContentValueUnquotedBeforeValue,
-    MetaContentValueUnquotedValueQuoted,
-    MetaContentValueUnquotedValueUnquoted,
-
-    AnyAttribName,
-    // After the name of an attribute, before the equals sign
-    AfterAttributeName,
-    // After `=`
-    BeforeAttributeValue,
-    AttributeValueQuoted,
-    AttributeValueUnquoted,
-}
-
 /** Source used to determine the final sniffed encoding. */
 export enum ResultType {
     // Byte order mark
@@ -206,7 +139,8 @@ export class Sniffer {
     /** The offset of the previous buffers. */
     private offset = 0;
 
-    private state = State.Begin;
+    /** Handles the next byte. */
+    private state: (c: number) => void = this.stateBegin;
     private sectionIndex = 0;
     private attribType = AttribType.None;
     /**
@@ -280,47 +214,47 @@ export class Sniffer {
     private stateBegin(c: number): void {
         switch (c) {
             case STRINGS.UTF16BE_BOM[0]: {
-                this.state = State.BOM16BE;
+                this.state = this.stateBOM16BE;
 
                 break;
             }
             case STRINGS.UTF16LE_BOM[0]: {
-                this.state = State.BOM16LE;
+                this.state = this.stateBOM16LE;
 
                 break;
             }
             case STRINGS.UTF8_BOM[0]: {
                 this.sectionIndex = 1;
-                this.state = State.BOM8;
+                this.state = this.stateBOM8;
 
                 break;
             }
             case Chars.NIL: {
-                this.state = State.UTF16BE_XML_PREFIX;
+                this.state = this.stateUTF16BE_XML_PREFIX;
                 this.sectionIndex = 1;
 
                 break;
             }
             case Chars.LT: {
-                this.state = State.BeginLT;
+                this.state = this.stateBeginLT;
 
                 break;
             }
             default: {
-                this.state = State.BeforeTag;
+                this.state = this.stateBeforeTag;
             }
         }
     }
 
     private stateBeginLT(c: number): void {
         if (c === Chars.NIL) {
-            this.state = State.UTF16LE_XML_PREFIX;
+            this.state = this.stateUTF16LE_XML_PREFIX;
             this.sectionIndex = 2;
         } else if (c === Chars.QUESTION) {
-            this.state = State.XMLDeclaration;
+            this.state = this.stateXMLDeclaration;
             this.sectionIndex = 2;
         } else {
-            this.state = State.BeforeTagName;
+            this.state = this.stateBeforeTagName;
             this.stateBeforeTagName(c);
         }
     }
@@ -333,7 +267,7 @@ export class Sniffer {
                 this.setResult("utf-16be", ResultType.XML_PREFIX);
             }
         } else {
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
             this.stateBeforeTag(c);
         }
     }
@@ -346,7 +280,7 @@ export class Sniffer {
                 this.setResult("utf-16le", ResultType.XML_PREFIX);
             }
         } else {
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
             this.stateBeforeTag(c);
         }
     }
@@ -355,7 +289,7 @@ export class Sniffer {
         if (c === STRINGS.UTF16LE_BOM[1]) {
             this.setResult("utf-16le", ResultType.BOM);
         } else {
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
             this.stateBeforeTag(c);
         }
     }
@@ -364,7 +298,7 @@ export class Sniffer {
         if (c === STRINGS.UTF16BE_BOM[1]) {
             this.setResult("utf-16be", ResultType.BOM);
         } else {
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
             this.stateBeforeTag(c);
         }
     }
@@ -383,7 +317,7 @@ export class Sniffer {
             return;
         }
 
-        this.state = State.BeforeTagName;
+        this.state = this.stateBeforeTagName;
         this.inMetaTag = false;
     }
 
@@ -402,30 +336,30 @@ export class Sniffer {
         if (isAsciiAlpha(c)) {
             if ((c | 0x20) === STRINGS.META[0]) {
                 this.sectionIndex = 1;
-                this.state = State.TagNameMeta;
+                this.state = this.stateTagNameMeta;
             } else {
-                this.state = State.TagNameOther;
+                this.state = this.stateTagNameOther;
             }
         } else {
             switch (c) {
                 case Chars.SLASH: {
-                    this.state = State.BeforeCloseTagName;
+                    this.state = this.stateBeforeCloseTagName;
 
                     break;
                 }
                 case Chars.EXCLAMATION: {
-                    this.state = State.CommentStart;
+                    this.state = this.stateCommentStart;
                     this.sectionIndex = 2;
 
                     break;
                 }
                 case Chars.QUESTION: {
-                    this.state = State.WeirdTag;
+                    this.state = this.stateWeirdTag;
 
                     break;
                 }
                 default: {
-                    this.state = State.BeforeTag;
+                    this.state = this.stateBeforeTag;
                     this.stateBeforeTag(c);
                 }
             }
@@ -435,19 +369,19 @@ export class Sniffer {
     private stateBeforeCloseTagName(c: number): void {
         this.state = isAsciiAlpha(c)
             ? // Switch to `TagNameOther`; the HTML spec allows attributes here as well.
-              State.TagNameOther
-            : State.WeirdTag;
+              this.stateTagNameOther
+            : this.stateWeirdTag;
     }
 
     private stateCommentStart(c: number): void {
         if (this.advanceSection(STRINGS.COMMENT_START, c)) {
             if (this.sectionIndex === STRINGS.COMMENT_START.length) {
-                this.state = State.CommentEnd;
+                this.state = this.stateCommentEnd;
                 // The -- of the comment start can be part of the end.
                 this.sectionIndex = 2;
             }
         } else {
-            this.state = State.WeirdTag;
+            this.state = this.stateWeirdTag;
             this.stateWeirdTag(c);
         }
     }
@@ -455,7 +389,7 @@ export class Sniffer {
     private stateCommentEnd(c: number): void {
         if (this.advanceSection(STRINGS.COMMENT_END, c)) {
             if (this.sectionIndex === STRINGS.COMMENT_END.length) {
-                this.state = State.BeforeTag;
+                this.state = this.stateBeforeTag;
             }
         } else if (c === Chars.DASH) {
             /*
@@ -472,7 +406,7 @@ export class Sniffer {
      */
     private stateWeirdTag(c: number): void {
         if (c === Chars.GT) {
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
         }
     }
 
@@ -515,20 +449,20 @@ export class Sniffer {
             this.inMetaTag = true;
             this.gotPragma = undefined;
             this.needsPragma = undefined;
-            this.state = State.BeforeAttribute;
+            this.state = this.stateBeforeAttribute;
             return;
         }
 
-        this.state = State.TagNameOther;
+        this.state = this.stateTagNameOther;
         // Reconsume in case there is a `>`.
         this.stateTagNameOther(c);
     }
 
     private stateTagNameOther(c: number): void {
         if (SPACE_CHARACTERS.has(c)) {
-            this.state = State.BeforeAttribute;
+            this.state = this.stateBeforeAttribute;
         } else if (c === Chars.GT) {
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
         }
     }
 
@@ -539,20 +473,20 @@ export class Sniffer {
             const lower = c | 0x20;
             if (lower === STRINGS.HTTP_EQUIV[0]) {
                 this.sectionIndex = 1;
-                this.state = State.MetaAttribHttpEquiv;
+                this.state = this.stateMetaAttribHttpEquiv;
                 return;
             }
             if (lower === STRINGS.CHARSET[0]) {
                 this.sectionIndex = 1;
-                this.state = State.MetaAttribC;
+                this.state = this.stateMetaAttribC;
                 return;
             }
         }
 
         this.state =
             c === Chars.SLASH || c === Chars.GT
-                ? State.BeforeTag
-                : State.AnyAttribName;
+                ? this.stateBeforeTag
+                : this.stateAnyAttribName;
     }
 
     private handleMetaAttrib(
@@ -563,10 +497,10 @@ export class Sniffer {
         if (this.advanceSectionIC(section, c)) {
             if (this.sectionIndex === section.length) {
                 this.attribType = type;
-                this.state = State.MetaAttribAfterName;
+                this.state = this.stateMetaAttribAfterName;
             }
         } else {
-            this.state = State.AnyAttribName;
+            this.state = this.stateAnyAttribName;
             this.stateAnyAttribName(c);
         }
     }
@@ -579,12 +513,12 @@ export class Sniffer {
         const lower = c | 0x20;
         if (lower === STRINGS.CHARSET[1]) {
             this.sectionIndex = 2;
-            this.state = State.MetaAttribCharset;
+            this.state = this.stateMetaAttribCharset;
         } else if (lower === STRINGS.CONTENT[1]) {
             this.sectionIndex = 2;
-            this.state = State.MetaAttribContent;
+            this.state = this.stateMetaAttribContent;
         } else {
-            this.state = State.AnyAttribName;
+            this.state = this.stateAnyAttribName;
             this.stateAnyAttribName(c);
         }
     }
@@ -599,10 +533,10 @@ export class Sniffer {
 
     private stateMetaAttribAfterName(c: number): void {
         if (SPACE_CHARACTERS.has(c) || c === Chars.EQUALS) {
-            this.state = State.AfterAttributeName;
+            this.state = this.stateAfterAttributeName;
             this.stateAfterAttributeName(c);
         } else {
-            this.state = State.AnyAttribName;
+            this.state = this.stateAnyAttribName;
             this.stateAnyAttribName(c);
         }
     }
@@ -610,11 +544,11 @@ export class Sniffer {
     private stateAnyAttribName(c: number): void {
         if (SPACE_CHARACTERS.has(c)) {
             this.attribType = AttribType.None;
-            this.state = State.AfterAttributeName;
+            this.state = this.stateAfterAttributeName;
         } else if (c === Chars.SLASH || c === Chars.GT) {
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
         } else if (c === Chars.EQUALS) {
-            this.state = State.BeforeAttributeValue;
+            this.state = this.stateBeforeAttributeValue;
         }
     }
 
@@ -622,9 +556,9 @@ export class Sniffer {
         if (SPACE_CHARACTERS.has(c)) return;
 
         if (c === Chars.EQUALS) {
-            this.state = State.BeforeAttributeValue;
+            this.state = this.stateBeforeAttributeValue;
         } else {
-            this.state = State.BeforeAttribute;
+            this.state = this.stateBeforeAttribute;
             this.stateBeforeAttribute(c);
         }
     }
@@ -639,21 +573,21 @@ export class Sniffer {
             this.quoteCharacter = c;
             this.state =
                 this.attribType === AttribType.Content
-                    ? State.MetaContentValueQuotedBeforeEncoding
+                    ? this.stateMetaContentValueQuotedBeforeEncoding
                     : this.attribType === AttribType.HttpEquiv
-                      ? State.MetaAttribHttpEquivValue
-                      : State.AttributeValueQuoted;
+                      ? this.stateMetaAttribHttpEquivValue
+                      : this.stateAttributeValueQuoted;
         } else if (this.attribType === AttribType.Content) {
-            this.state = State.MetaContentValueUnquotedBeforeEncoding;
+            this.state = this.stateMetaContentValueUnquotedBeforeEncoding;
             this.stateMetaContentValueUnquotedBeforeEncoding(c);
         } else if (this.attribType === AttribType.HttpEquiv) {
             // We use `quoteCharacter = 0` to signify that the value is unquoted.
             this.quoteCharacter = 0;
             this.sectionIndex = 0;
-            this.state = State.MetaAttribHttpEquivValue;
+            this.state = this.stateMetaAttribHttpEquivValue;
             this.stateMetaAttribHttpEquivValue(c);
         } else {
-            this.state = State.AttributeValueUnquoted;
+            this.state = this.stateAttributeValueUnquoted;
             this.stateAttributeValueUnquoted(c);
         }
     }
@@ -672,7 +606,7 @@ export class Sniffer {
                     this.setResult(this.needsPragma, ResultType.META_TAG);
                 }
 
-                this.state = State.BeforeAttribute;
+                this.state = this.stateBeforeAttribute;
                 return;
             }
         } else if (this.advanceSectionIC(STRINGS.CONTENT_TYPE, c)) {
@@ -682,10 +616,10 @@ export class Sniffer {
         this.gotPragma = false;
 
         if (this.quoteCharacter === 0) {
-            this.state = State.AttributeValueUnquoted;
+            this.state = this.stateAttributeValueUnquoted;
             this.stateAttributeValueUnquoted(c);
         } else {
-            this.state = State.AttributeValueQuoted;
+            this.state = this.stateAttributeValueQuoted;
             this.stateAttributeValueQuoted(c);
         }
     }
@@ -717,10 +651,10 @@ export class Sniffer {
     private stateAttributeValueUnquoted(c: number): void {
         if (SPACE_CHARACTERS.has(c)) {
             this.handleAttributeValue();
-            this.state = State.BeforeAttribute;
+            this.state = this.stateBeforeAttribute;
         } else if (c === Chars.SLASH || c === Chars.GT) {
             this.handleAttributeValue();
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
         } else if (this.attribType === AttribType.Charset) {
             this.attributeValue.push(c | (c >= 0x41 && c <= 0x5a ? 0x20 : 0));
         }
@@ -743,7 +677,7 @@ export class Sniffer {
             this.stateAttributeValueUnquoted(c);
         } else if (this.sectionIndex === STRINGS.CHARSET.length) {
             if (c === Chars.EQUALS) {
-                this.state = State.MetaContentValueUnquotedBeforeValue;
+                this.state = this.stateMetaContentValueUnquotedBeforeValue;
             }
         } else {
             this.findMetaContentEncoding(c);
@@ -753,12 +687,12 @@ export class Sniffer {
     private stateMetaContentValueUnquotedBeforeValue(c: number): void {
         if (isQuote(c)) {
             this.quoteCharacter = c;
-            this.state = State.MetaContentValueUnquotedValueQuoted;
+            this.state = this.stateMetaContentValueUnquotedValueQuoted;
         } else if (END_OF_UNQUOTED_ATTRIBUTE_VALUE.has(c)) {
             // Can't have spaces here, as it would no longer be part of the attribute value.
             this.stateAttributeValueUnquoted(c);
         } else {
-            this.state = State.MetaContentValueUnquotedValueUnquoted;
+            this.state = this.stateMetaContentValueUnquotedValueUnquoted;
             this.stateMetaContentValueUnquotedValueUnquoted(c);
         }
     }
@@ -769,7 +703,7 @@ export class Sniffer {
             this.stateAttributeValueUnquoted(c);
         } else if (c === this.quoteCharacter) {
             this.handleMetaContentValue();
-            this.state = State.AttributeValueUnquoted;
+            this.state = this.stateAttributeValueUnquoted;
         } else {
             this.attributeValue.push(c | (c >= 0x41 && c <= 0x5a ? 0x20 : 0));
         }
@@ -778,7 +712,7 @@ export class Sniffer {
     private stateMetaContentValueUnquotedValueUnquoted(c: number): void {
         if (END_OF_UNQUOTED_ATTRIBUTE_VALUE.has(c) || c === Chars.SEMICOLON) {
             this.handleMetaContentValue();
-            this.state = State.AttributeValueUnquoted;
+            this.state = this.stateAttributeValueUnquoted;
             this.stateAttributeValueUnquoted(c);
         } else {
             this.attributeValue.push(c | (c >= 0x41 && c <= 0x5a ? 0x20 : 0));
@@ -789,7 +723,7 @@ export class Sniffer {
         if (isQuote(c) || SPACE_CHARACTERS.has(c) || c === Chars.SEMICOLON) {
             this.handleMetaContentValue();
             // We are done with the value, but might not be at the end of the attribute
-            this.state = State.AttributeValueQuoted;
+            this.state = this.stateAttributeValueQuoted;
             this.stateAttributeValueQuoted(c);
         } else {
             this.attributeValue.push(c | (c >= 0x41 && c <= 0x5a ? 0x20 : 0));
@@ -805,7 +739,7 @@ export class Sniffer {
                 this.handleMetaContentValue();
             }
 
-            this.state = State.AttributeValueQuoted;
+            this.state = this.stateAttributeValueQuoted;
             this.stateAttributeValueQuoted(c);
         } else {
             this.attributeValue.push(c | (c >= 0x41 && c <= 0x5a ? 0x20 : 0));
@@ -816,16 +750,16 @@ export class Sniffer {
         if (c === this.quoteCharacter) {
             this.stateAttributeValueQuoted(c);
         } else if (this.findMetaContentEncoding(c)) {
-            this.state = State.MetaContentValueQuotedAfterEncoding;
+            this.state = this.stateMetaContentValueQuotedAfterEncoding;
         }
     }
 
     private stateMetaContentValueQuotedAfterEncoding(c: number): void {
         if (c === Chars.EQUALS) {
-            this.state = State.MetaContentValueQuotedBeforeValue;
+            this.state = this.stateMetaContentValueQuotedBeforeValue;
         } else if (!SPACE_CHARACTERS.has(c)) {
             // Look for the next encoding
-            this.state = State.MetaContentValueQuotedBeforeEncoding;
+            this.state = this.stateMetaContentValueQuotedBeforeEncoding;
             this.stateMetaContentValueQuotedBeforeEncoding(c);
         }
     }
@@ -834,9 +768,9 @@ export class Sniffer {
         if (c === this.quoteCharacter) {
             this.stateAttributeValueQuoted(c);
         } else if (isQuote(c)) {
-            this.state = State.MetaContentValueQuotedValueQuoted;
+            this.state = this.stateMetaContentValueQuotedValueQuoted;
         } else if (!SPACE_CHARACTERS.has(c)) {
-            this.state = State.MetaContentValueQuotedValueUnquoted;
+            this.state = this.stateMetaContentValueQuotedValueUnquoted;
             this.stateMetaContentValueQuotedValueUnquoted(c);
         }
     }
@@ -844,7 +778,7 @@ export class Sniffer {
     private stateAttributeValueQuoted(c: number): void {
         if (c === this.quoteCharacter) {
             this.handleAttributeValue();
-            this.state = State.BeforeAttribute;
+            this.state = this.stateBeforeAttribute;
         } else if (this.attribType === AttribType.Charset) {
             this.attributeValue.push(c | (c >= 0x41 && c <= 0x5a ? 0x20 : 0));
         }
@@ -855,20 +789,20 @@ export class Sniffer {
         if (this.advanceSection(STRINGS.XML_DECLARATION, c)) {
             if (this.sectionIndex === STRINGS.XML_DECLARATION.length) {
                 this.sectionIndex = 0;
-                this.state = State.XMLDeclarationBeforeEncoding;
+                this.state = this.stateXMLDeclarationBeforeEncoding;
             }
         } else {
-            this.state = State.WeirdTag;
+            this.state = this.stateWeirdTag;
         }
     }
 
     private stateXMLDeclarationBeforeEncoding(c: number): void {
         if (this.advanceSection(STRINGS.ENCODING, c)) {
             if (this.sectionIndex === STRINGS.ENCODING.length) {
-                this.state = State.XMLDeclarationAfterEncoding;
+                this.state = this.stateXMLDeclarationAfterEncoding;
             }
         } else if (c === Chars.GT) {
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
         } else {
             // If we encountered another `c`, assume we started over.
             this.sectionIndex = Number(c === STRINGS.ENCODING[0]);
@@ -877,9 +811,9 @@ export class Sniffer {
 
     private stateXMLDeclarationAfterEncoding(c: number): void {
         if (c === Chars.EQUALS) {
-            this.state = State.XMLDeclarationBeforeValue;
+            this.state = this.stateXMLDeclarationBeforeValue;
         } else if (c > Chars.SPACE) {
-            this.state = State.WeirdTag;
+            this.state = this.stateWeirdTag;
             this.stateWeirdTag(c);
         }
     }
@@ -887,9 +821,9 @@ export class Sniffer {
     private stateXMLDeclarationBeforeValue(c: number): void {
         if (isQuote(c)) {
             this.attributeValue.length = 0;
-            this.state = State.XMLDeclarationValue;
+            this.state = this.stateXMLDeclarationValue;
         } else if (c > Chars.SPACE) {
-            this.state = State.WeirdTag;
+            this.state = this.stateWeirdTag;
             this.stateWeirdTag(c);
         }
     }
@@ -900,11 +834,11 @@ export class Sniffer {
                 String.fromCharCode(...this.attributeValue),
                 ResultType.XML_ENCODING,
             );
-            this.state = State.WeirdTag;
+            this.state = this.stateWeirdTag;
         } else if (c === Chars.GT) {
-            this.state = State.BeforeTag;
+            this.state = this.stateBeforeTag;
         } else if (c <= Chars.SPACE) {
-            this.state = State.WeirdTag;
+            this.state = this.stateWeirdTag;
         } else {
             this.attributeValue.push(c | (c >= 0x41 && c <= 0x5a ? 0x20 : 0));
         }
@@ -918,221 +852,19 @@ export class Sniffer {
         ) {
             const c = buffer[index];
 
-            switch (this.state) {
-                case State.Begin: {
-                    this.stateBegin(c);
+            if (this.state === this.stateBeforeTag) {
+                // Optimization: Skip all characters until we find a `<`
+                const nextIndex = buffer.indexOf(Chars.LT, index);
 
-                    break;
+                if (nextIndex === -1) {
+                    // We are done with this buffer. Stay in the state and try on the next one.
+                    index = buffer.length;
+                } else {
+                    index = nextIndex;
+                    this.stateBeforeTag(Chars.LT);
                 }
-                case State.BOM16BE: {
-                    this.stateBOM16BE(c);
-
-                    break;
-                }
-                case State.BOM16LE: {
-                    this.stateBOM16LE(c);
-
-                    break;
-                }
-                case State.BOM8: {
-                    this.stateBOM8(c);
-
-                    break;
-                }
-                case State.UTF16LE_XML_PREFIX: {
-                    this.stateUTF16LE_XML_PREFIX(c);
-
-                    break;
-                }
-                case State.BeginLT: {
-                    this.stateBeginLT(c);
-
-                    break;
-                }
-                case State.UTF16BE_XML_PREFIX: {
-                    this.stateUTF16BE_XML_PREFIX(c);
-
-                    break;
-                }
-                case State.BeforeTag: {
-                    // Optimization: Skip all characters until we find a `<`
-                    const nextIndex = buffer.indexOf(Chars.LT, index);
-
-                    if (nextIndex === -1) {
-                        // We are done with this buffer. Stay in the state and try on the next one.
-                        index = buffer.length;
-                    } else {
-                        index = nextIndex;
-                        this.stateBeforeTag(Chars.LT);
-                    }
-
-                    break;
-                }
-                case State.BeforeTagName: {
-                    this.stateBeforeTagName(c);
-
-                    break;
-                }
-                case State.BeforeCloseTagName: {
-                    this.stateBeforeCloseTagName(c);
-
-                    break;
-                }
-                case State.CommentStart: {
-                    this.stateCommentStart(c);
-
-                    break;
-                }
-                case State.CommentEnd: {
-                    this.stateCommentEnd(c);
-
-                    break;
-                }
-                case State.TagNameMeta: {
-                    this.stateTagNameMeta(c);
-
-                    break;
-                }
-                case State.TagNameOther: {
-                    this.stateTagNameOther(c);
-
-                    break;
-                }
-                case State.XMLDeclaration: {
-                    this.stateXMLDeclaration(c);
-
-                    break;
-                }
-                case State.XMLDeclarationBeforeEncoding: {
-                    this.stateXMLDeclarationBeforeEncoding(c);
-
-                    break;
-                }
-                case State.XMLDeclarationAfterEncoding: {
-                    this.stateXMLDeclarationAfterEncoding(c);
-
-                    break;
-                }
-                case State.XMLDeclarationBeforeValue: {
-                    this.stateXMLDeclarationBeforeValue(c);
-
-                    break;
-                }
-                case State.XMLDeclarationValue: {
-                    this.stateXMLDeclarationValue(c);
-
-                    break;
-                }
-                case State.WeirdTag: {
-                    this.stateWeirdTag(c);
-
-                    break;
-                }
-                case State.BeforeAttribute: {
-                    this.stateBeforeAttribute(c);
-
-                    break;
-                }
-                case State.MetaAttribHttpEquiv: {
-                    this.stateMetaAttribHttpEquiv(c);
-
-                    break;
-                }
-                case State.MetaAttribHttpEquivValue: {
-                    this.stateMetaAttribHttpEquivValue(c);
-
-                    break;
-                }
-                case State.MetaAttribC: {
-                    this.stateMetaAttribC(c);
-
-                    break;
-                }
-                case State.MetaAttribContent: {
-                    this.stateMetaAttribContent(c);
-
-                    break;
-                }
-                case State.MetaAttribCharset: {
-                    this.stateMetaAttribCharset(c);
-
-                    break;
-                }
-                case State.MetaAttribAfterName: {
-                    this.stateMetaAttribAfterName(c);
-
-                    break;
-                }
-                case State.MetaContentValueQuotedBeforeEncoding: {
-                    this.stateMetaContentValueQuotedBeforeEncoding(c);
-
-                    break;
-                }
-                case State.MetaContentValueQuotedAfterEncoding: {
-                    this.stateMetaContentValueQuotedAfterEncoding(c);
-
-                    break;
-                }
-                case State.MetaContentValueQuotedBeforeValue: {
-                    this.stateMetaContentValueQuotedBeforeValue(c);
-
-                    break;
-                }
-                case State.MetaContentValueQuotedValueQuoted: {
-                    this.stateMetaContentValueQuotedValueQuoted(c);
-
-                    break;
-                }
-                case State.MetaContentValueQuotedValueUnquoted: {
-                    this.stateMetaContentValueQuotedValueUnquoted(c);
-
-                    break;
-                }
-                case State.MetaContentValueUnquotedBeforeEncoding: {
-                    this.stateMetaContentValueUnquotedBeforeEncoding(c);
-
-                    break;
-                }
-                case State.MetaContentValueUnquotedBeforeValue: {
-                    this.stateMetaContentValueUnquotedBeforeValue(c);
-
-                    break;
-                }
-                case State.MetaContentValueUnquotedValueQuoted: {
-                    this.stateMetaContentValueUnquotedValueQuoted(c);
-
-                    break;
-                }
-                case State.MetaContentValueUnquotedValueUnquoted: {
-                    this.stateMetaContentValueUnquotedValueUnquoted(c);
-
-                    break;
-                }
-                case State.AnyAttribName: {
-                    this.stateAnyAttribName(c);
-
-                    break;
-                }
-                case State.AfterAttributeName: {
-                    this.stateAfterAttributeName(c);
-
-                    break;
-                }
-                case State.BeforeAttributeValue: {
-                    this.stateBeforeAttributeValue(c);
-
-                    break;
-                }
-                case State.AttributeValueQuoted: {
-                    this.stateAttributeValueQuoted(c);
-
-                    break;
-                }
-                case State.AttributeValueUnquoted: {
-                    this.stateAttributeValueUnquoted(c);
-
-                    break;
-                }
+            } else {
+                this.state(c);
             }
         }
 

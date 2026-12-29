@@ -245,7 +245,7 @@ export default defineConfig({
         {
             files: ["src/sniffer.ts"],
             rules: {
-                // The states and attribute types are numbered in order; their values do not matter.
+                // The attribute types are numbered in order; their values do not matter.
                 "typescript/prefer-enum-initializers": "off",
                 // `Chars` names byte values, which the sniffer compares with the bytes it reads.
                 "typescript/no-unsafe-enum-comparison": "off",
@@ -254,6 +254,8 @@ export default defineConfig({
                     // An empty encoding label counts as no label.
                     { allowNullableString: true },
                 ],
+                // The current state is stored as a method and only called as `this.state(c)`, which keeps `this`.
+                "typescript/unbound-method": "off",
                 // Strings of bytes map to and from UTF-16 code units one to one.
                 "unicorn/prefer-code-point": "off",
             },
