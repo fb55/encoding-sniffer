@@ -1,4 +1,5 @@
 import { isomorphicEncode, labelToName } from "@exodus/bytes/encoding.js";
+
 import { DEFAULT_MAX_BYTES } from "./constants.js";
 
 // https://html.spec.whatwg.org/multipage/syntax.html#prescan-a-byte-stream-to-determine-its-encoding
@@ -48,8 +49,13 @@ const enum Chars {
     LowerZ = 0x7a,
 }
 
-const SPACE_CHARACTERS = new Set([Chars.SPACE, Chars.LF, Chars.CR, Chars.TAB]);
-const END_OF_UNQUOTED_ATTRIBUTE_VALUE = new Set([
+const SPACE_CHARACTERS = new Set<number>([
+    Chars.SPACE,
+    Chars.LF,
+    Chars.CR,
+    Chars.TAB,
+]);
+const END_OF_UNQUOTED_ATTRIBUTE_VALUE = new Set<number>([
     Chars.SPACE,
     Chars.LF,
     Chars.CR,
@@ -140,10 +146,10 @@ export class Sniffer {
     /**
      * Indicates if the `http-equiv` is `content-type`.
      *
-     * Initially `null`, a boolean when a value is found.
+     * Initially `undefined`, a boolean when a value is found.
      */
-    private gotPragma: boolean | null = null;
-    private needsPragma: string | null = null;
+    private gotPragma: boolean | undefined;
+    private needsPragma: string | undefined;
 
     private inMetaTag = false;
     private quoteCharacter = 0;
@@ -173,9 +179,9 @@ export class Sniffer {
     }
 
     private setResult(label: string, type: ResultType): void {
-        if (
-            !(this.resultType === ResultType.DEFAULT || this.resultType > type)
-        ) {
+        if (!(
+            this.resultType === ResultType.DEFAULT || this.resultType > type
+        )) {
             return;
         }
 
@@ -324,7 +330,7 @@ export class Sniffer {
      *  - A closing tag
      *  - `<!--`
      *  - An XML declaration
-     * @param c Current character code point.
+     * @param c - Current character code point.
      */
     private stateBeforeTagName(c: number): void {
         if (isAsciiAlpha(c)) {
@@ -334,7 +340,7 @@ export class Sniffer {
             } else {
                 this.state = this.stateTagNameOther;
             }
-        } else
+        } else {
             switch (c) {
                 case Chars.SLASH: {
                     this.state = this.stateBeforeCloseTagName;
@@ -357,6 +363,7 @@ export class Sniffer {
                     this.stateBeforeTag(c);
                 }
             }
+        }
     }
 
     private stateBeforeCloseTagName(c: number): void {
@@ -395,7 +402,7 @@ export class Sniffer {
 
     /**
      * Any section starting with `<!`, `<?`, `</`, without being a closing tag or comment.
-     * @param c Current character code point.
+     * @param c - Current character code point.
      */
     private stateWeirdTag(c: number): void {
         if (c === Chars.GT) {
@@ -407,8 +414,8 @@ export class Sniffer {
      * Advances the section, ignoring upper/lower case.
      *
      * Make sure the section has left-over characters before calling.
-     * @param section Current section of the encoding state machine.
-     * @param c Current character code point.
+     * @param section - Current section of the encoding state machine.
+     * @param c - Current character code point.
      * @returns `false` if we did not match the section.
      */
     private advanceSectionIC(section: Uint8Array, c: number): boolean {
@@ -419,8 +426,8 @@ export class Sniffer {
      * Advances the section.
      *
      * Make sure the section has left-over characters before calling.
-     * @param section Current section of the encoding state machine.
-     * @param c Current character code point.
+     * @param section - Current section of the encoding state machine.
+     * @param c - Current character code point.
      * @returns `false` if we did not match the section.
      */
     private advanceSection(section: Uint8Array, c: number): boolean {
@@ -440,8 +447,8 @@ export class Sniffer {
             }
         } else if (SPACE_CHARACTERS.has(c)) {
             this.inMetaTag = true;
-            this.gotPragma = null;
-            this.needsPragma = null;
+            this.gotPragma = undefined;
+            this.needsPragma = undefined;
             this.state = this.stateBeforeAttribute;
             return;
         }
@@ -593,7 +600,7 @@ export class Sniffer {
                     ? END_OF_UNQUOTED_ATTRIBUTE_VALUE.has(c)
                     : c === this.quoteCharacter
             ) {
-                if (this.needsPragma === null) {
+                if (this.needsPragma === undefined) {
                     this.gotPragma ??= true;
                 } else {
                     this.setResult(this.needsPragma, ResultType.META_TAG);
@@ -622,7 +629,7 @@ export class Sniffer {
 
         const encoding = String.fromCharCode(...this.attributeValue);
 
-        if (this.gotPragma) {
+        if (this.gotPragma === true) {
             this.setResult(encoding, ResultType.META_TAG);
         } else {
             // Don't override a previous result.
@@ -867,8 +874,9 @@ export class Sniffer {
 
 /**
  * Get the encoding for the passed buffer.
- * @param buffer Input bytes to inspect.
- * @param options Options that control this operation.
+ * @param buffer - Input bytes to inspect.
+ * @param options - Options that control this operation.
+ * @returns The name of the encoding.
  */
 export function getEncoding(
     buffer: Uint8Array,

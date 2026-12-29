@@ -8,13 +8,15 @@
 import assert from "node:assert";
 import fs from "node:fs";
 import path from "node:path";
+
 import { describe, it } from "vitest";
+
 import { getEncoding as htmlEncodingSniffer } from "./index.js";
 
 function read(relative: string): Uint8Array {
     // Test that the module works with Uint8Arrays, not just Buffers:
     const buffer = fs.readFileSync(
-        path.resolve(__dirname, "__fixtures__", relative),
+        path.resolve(import.meta.dirname, "__fixtures__", relative),
     );
     return new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);
 }
@@ -319,8 +321,9 @@ describe("A file with no BOM and a <meta http-equiv=refresh> with another http-e
     });
 });
 
-for (const utf16Encoding of ["utf-16be", "utf-16", "utf-16le"]) {
-    describe(`A file with a BOM and a <meta charset> of ${utf16Encoding}`, () => {
+describe.each(["utf-16be", "utf-16", "utf-16le"])(
+    "A file with a BOM and a <meta charset> of %s",
+    (utf16Encoding) => {
         const buffer = read(`no-bom-charset-${utf16Encoding}.html`);
 
         it("should sniff as UTF-8, given no options", () => {
@@ -345,8 +348,8 @@ for (const utf16Encoding of ["utf-16be", "utf-16", "utf-16le"]) {
 
             assert.strictEqual(sniffedEncoding, "UTF-8");
         });
-    });
-}
+    },
+);
 
 describe("A file with a BOM and a <meta charset> of x-user-defined", () => {
     const buffer = read("no-bom-charset-x-user-defined.html");

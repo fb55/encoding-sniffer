@@ -1,14 +1,14 @@
 import { Transform, type TransformCallback } from "node:stream";
 
 import { TextDecoder } from "@exodus/bytes/encoding.js";
+
 import { DEFAULT_MAX_BYTES } from "./constants.js";
-import type { SnifferOptions } from "./sniffer.js";
-import { getEncoding, Sniffer } from "./sniffer.js";
+import { getEncoding, Sniffer, type SnifferOptions } from "./sniffer.js";
 
 /**
  * Sniff the encoding of a buffer, then decode it.
- * @param buffer Buffer to be decoded
- * @param options Options for the sniffer
+ * @param buffer - Buffer to be decoded
+ * @param options - Options for the sniffer
  * @returns The decoded buffer
  */
 export function decodeBuffer(
@@ -30,7 +30,7 @@ export class DecodeStream extends Transform {
     private readonly sniffer: Sniffer;
     private readonly buffers: Uint8Array[] = [];
     /** The TextDecoder instance. If set, we have determined the encoding. */
-    private decoder: TextDecoder | null = null;
+    private decoder: TextDecoder | undefined;
     private readonly maxBytes: number;
     private readBytes = 0;
 

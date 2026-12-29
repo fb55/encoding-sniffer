@@ -5,6 +5,8 @@
     "bugs": {
         "url": "https://github.com/fb55/encoding-sniffer/issues"
     },
+    "license": "MIT",
+    "author": "Felix Boehm <me@feedic.com>",
     "repository": {
         "type": "git",
         "url": "git://github.com/fb55/encoding-sniffer.git"
@@ -13,10 +15,14 @@
         "type": "github",
         "url": "https://github.com/fb55/encoding-sniffer?sponsor=1"
     },
-    "license": "MIT",
-    "author": "Felix Boehm <me@feedic.com>",
-    "sideEffects": false,
+    "files": [
+        "dist",
+        "!**/*.map"
+    ],
     "type": "module",
+    "sideEffects": false,
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
     "exports": {
         ".": {
             "types": "./dist/index.d.ts",
@@ -27,22 +33,14 @@
             "default": "./dist/sniffer.js"
         }
     },
-    "main": "./dist/index.js",
-    "types": "./dist/index.d.ts",
-    "files": [
-        "dist",
-        "!**/*.map"
-    ],
     "scripts": {
-        "build": "tsc",
+        "build": "tsc -p tsconfig.build.json",
         "build:docs": "typedoc --hideGenerator src/index.ts",
-        "format": "npm run format:es && npm run format:biome",
-        "format:biome": "biome check --write .",
-        "format:es": "npm run lint:es -- --fix",
-        "lint": "npm run lint:es && npm run lint:ts && npm run lint:biome",
-        "lint:biome": "biome check .",
-        "lint:es": "eslint .",
-        "lint:ts": "tsc --noEmit -p tsconfig.eslint.json",
+        "format": "npm run lint:ox -- --fix && npm run format:ox",
+        "format:ox": "oxfmt",
+        "lint": "npm run lint:ox && npm run lint:ts && npm run format:ox -- --check",
+        "lint:ox": "oxlint",
+        "lint:ts": "tsc",
         "prepublishOnly": "npm run build",
         "test": "npm run test:vi && npm run lint",
         "test:vi": "vitest run"
@@ -51,14 +49,11 @@
         "@exodus/bytes": "^1.16.0"
     },
     "devDependencies": {
-        "@biomejs/biome": "^2.6.12",
-        "@feedic/eslint-config": "^0.5.0",
         "@types/node": "^26.6.12",
-        "eslint": "^10.17.0",
-        "eslint-config-biome": "^2.6.12",
-        "globals": "^17.15.1",
+        "oxfmt": "^0.84.0",
+        "oxlint": "^1.99.0",
+        "oxlint-tsgolint": "^7.1.2000",
         "typescript": "^6.0.3",
-        "typescript-eslint": "^8.77.0",
         "vitest": "^5.1.2"
     },
     "engines": {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { getEncoding, ResultType, Sniffer, STRINGS } from "./sniffer.js";
 
 const XML_ENCODING = "<?xml encoding='utf-16'>";
@@ -8,7 +9,7 @@ const META_CONTENT =
 const META_CHARSET = "<meta charset=iso-8859-2>";
 
 describe("Sniffer", () => {
-    it("should recognize XML ", () => {
+    it("should recognize XML", () => {
         const sniffer = new Sniffer();
         sniffer.write(Buffer.from(XML_ENCODING));
         expect(sniffer.encoding).toBe("UTF-8");
@@ -47,6 +48,7 @@ describe("Sniffer", () => {
     ])("should stop reading the buffer after %s", (_, prefix) => {
         const bytes = Buffer.from(`${prefix}${"<p>Tea</p>".repeat(100)}`);
         let reads = 0;
+        // oxlint-disable vitest/no-conditional-in-test -- The proxy counts index reads and passes everything through.
         const buffer = new Proxy(bytes, {
             get(target, key): unknown {
                 if (
@@ -59,6 +61,7 @@ describe("Sniffer", () => {
                 return typeof value === "function" ? value.bind(target) : value;
             },
         });
+        // oxlint-enable vitest/no-conditional-in-test
         expect(getEncoding(buffer)).toBe("UTF-8");
         expect(reads).toBe(Buffer.byteLength(prefix));
     });
