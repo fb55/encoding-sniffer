@@ -1,3 +1,5 @@
+/* oxlint-disable max-lines -- One state machine. */
+
 import { isomorphicEncode, labelToName } from "@exodus/bytes/encoding.js";
 
 import { DEFAULT_MAX_BYTES } from "./constants.js";
@@ -188,16 +190,18 @@ export class Sniffer {
         const encoding = labelToName(label);
 
         if (encoding) {
-            this.encoding =
-                // Check if we are in a meta tag and the encoding is `x-user-defined`
-                type === ResultType.META_TAG && encoding === "x-user-defined"
-                    ? "windows-1252"
-                    : // Check if we are in a meta tag or xml declaration, and the encoding is UTF-16
-                      (type === ResultType.META_TAG ||
-                            type === ResultType.XML_ENCODING) &&
-                        (encoding === "UTF-16LE" || encoding === "UTF-16BE")
-                      ? "UTF-8"
-                      : encoding;
+            if (type === ResultType.META_TAG && encoding === "x-user-defined") {
+                this.encoding = "windows-1252";
+            } else if (
+                // Check if we are in a meta tag or xml declaration, and the encoding is UTF-16
+                (type === ResultType.META_TAG ||
+                    type === ResultType.XML_ENCODING) &&
+                (encoding === "UTF-16LE" || encoding === "UTF-16BE")
+            ) {
+                this.encoding = "UTF-8";
+            } else {
+                this.encoding = encoding;
+            }
 
             this.resultType = type;
 
@@ -367,9 +371,9 @@ export class Sniffer {
     }
 
     private stateBeforeCloseTagName(c: number): void {
+        // A letter switches to `TagNameOther`; the HTML spec allows attributes here as well.
         this.state = isAsciiAlpha(c)
-            ? // Switch to `TagNameOther`; the HTML spec allows attributes here as well.
-              this.stateTagNameOther
+            ? this.stateTagNameOther
             : this.stateWeirdTag;
     }
 
@@ -571,12 +575,13 @@ export class Sniffer {
 
         if (isQuote(c)) {
             this.quoteCharacter = c;
-            this.state =
-                this.attribType === AttribType.Content
-                    ? this.stateMetaContentValueQuotedBeforeEncoding
-                    : this.attribType === AttribType.HttpEquiv
-                      ? this.stateMetaAttribHttpEquivValue
-                      : this.stateAttributeValueQuoted;
+            if (this.attribType === AttribType.Content) {
+                this.state = this.stateMetaContentValueQuotedBeforeEncoding;
+            } else if (this.attribType === AttribType.HttpEquiv) {
+                this.state = this.stateMetaAttribHttpEquivValue;
+            } else {
+                this.state = this.stateAttributeValueQuoted;
+            }
         } else if (this.attribType === AttribType.Content) {
             this.state = this.stateMetaContentValueUnquotedBeforeEncoding;
             this.stateMetaContentValueUnquotedBeforeEncoding(c);
