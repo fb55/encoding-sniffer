@@ -32,9 +32,9 @@ import { DecodeStream, getEncoding, decodeBuffer } from "encoding-sniffer";
  */
 const options = {
     /**
-     * The maximum number of bytes to sniff. Defaults to `1024`.
+     * The maximum number of bytes to sniff. Defaults to `32768`.
      */
-    maxBytes: 1024,
+    maxBytes: 32_768,
     /**
      * The encoding specified by the user. If set, this will only be overridden
      * by a Byte Order Mark (BOM).

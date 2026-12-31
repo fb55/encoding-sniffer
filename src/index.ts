@@ -23,7 +23,7 @@ export function decodeBuffer(
 /**
  * Decodes a stream of buffers into a stream of strings.
  *
- * Reads the first 1024 bytes and passes them to the sniffer. Once an encoding
+ * Reads the first `maxBytes` and passes them to the sniffer. Once an encoding
  * has been determined, it decodes all buffered data and outputs the results.
  */
 export class DecodeStream extends Transform {

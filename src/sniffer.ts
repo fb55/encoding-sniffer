@@ -111,7 +111,7 @@ function isQuote(c: number): boolean {
 export interface SnifferOptions {
     /**
      * The maximum number of bytes to sniff.
-     * @default 1024
+     * @default 32768
      */
     maxBytes?: number;
     /**

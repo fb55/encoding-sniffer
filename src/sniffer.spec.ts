@@ -101,8 +101,13 @@ describe("Sniffer", () => {
         expect(sniffer.resultType).toBe(ResultType.META_TAG);
     });
 
+    it("should recognize a charset after a long script", () => {
+        const html = `<script>${"x".repeat(10_000)}</script>${META_CHARSET}`;
+        expect(getEncoding(Buffer.from(html))).toBe("ISO-8859-2");
+    });
+
     it("should not recognize HTML meta tag http-equiv, if not within 1024 bytes", () => {
-        const sniffer = new Sniffer();
+        const sniffer = new Sniffer({ maxBytes: 1024 });
         sniffer.write(
             Buffer.from("a".repeat(1010) + META_CONTENT.toUpperCase()),
         );
