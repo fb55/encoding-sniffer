@@ -40,6 +40,11 @@ describe("DecodeStream", () => {
     it.each([
         ["a declaration", "<meta charset=utf-8>", {}],
         ["three bytes", "<p>", { transportLayerEncodingLabel: "utf-8" }],
+        [
+            "1024 bytes of XML",
+            "<?xml version='1.0' encoding='utf-8'?>".padEnd(1024),
+            {},
+        ],
     ])("should not hold input after %s", (_, start, options) => {
         const stream = new DecodeStream(options);
         stream.write(Buffer.from(start.slice(0, -1)));
