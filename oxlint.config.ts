@@ -195,6 +195,7 @@ export default defineConfig({
         // The public API is named exports, declared where they are defined.
         ...off(
             "import/no-named-export",
+            "import/prefer-default-export",
             "import/group-exports",
             "import/exports-last",
         ),
