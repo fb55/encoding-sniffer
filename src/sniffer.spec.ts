@@ -101,8 +101,22 @@ describe("Sniffer", () => {
         expect(sniffer.resultType).toBe(ResultType.META_TAG);
     });
 
+    it("should recognize a charset after a long script", () => {
+        const html = `<script>${"x".repeat(10_000)}</script>${META_CHARSET}`;
+        expect(getEncoding(Buffer.from(html))).toBe("ISO-8859-2");
+    });
+
+    it("should ignore a late charset in XML content", () => {
+        const feed = `<?xml version="1.0" encoding="utf-8"?><rss><![CDATA[<p>${"x".repeat(1024)}${META_CHARSET}]]></rss>`;
+        expect(getEncoding(Buffer.from(feed))).toBe("UTF-8");
+        // An explicit limit applies to XML too.
+        expect(getEncoding(Buffer.from(feed), { maxBytes: 4096 })).toBe(
+            "ISO-8859-2",
+        );
+    });
+
     it("should not recognize HTML meta tag http-equiv, if not within 1024 bytes", () => {
-        const sniffer = new Sniffer();
+        const sniffer = new Sniffer({ maxBytes: 1024 });
         sniffer.write(
             Buffer.from("a".repeat(1010) + META_CONTENT.toUpperCase()),
         );

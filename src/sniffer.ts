@@ -1,7 +1,5 @@
 import { isomorphicEncode, labelToName } from "@exodus/bytes/encoding.js";
 
-import { DEFAULT_MAX_BYTES } from "./constants.js";
-
 // https://html.spec.whatwg.org/multipage/syntax.html#prescan-a-byte-stream-to-determine-its-encoding
 
 /** Source used to determine the final sniffed encoding. */
@@ -110,8 +108,9 @@ function isQuote(c: number): boolean {
 /** Configuration for the incremental encoding sniffer. */
 export interface SnifferOptions {
     /**
-     * The maximum number of bytes to sniff.
-     * @default 1024
+     * The maximum number of bytes to sniff. A value set here also applies to
+     * input that starts with `<?xml`.
+     * @default 16384, or 1024 if the first five bytes are `<?xml`
      */
     maxBytes?: number;
     /**
@@ -135,7 +134,9 @@ const wholeInput = Symbol("wholeInput");
 /** Incremental HTML encoding sniffer following the WHATWG algorithm. */
 export class Sniffer {
     /** The maximum number of bytes to sniff. */
-    private readonly maxBytes: number;
+    private maxBytes: number;
+    /** Replaces `maxBytes` once the input starts with `<?xml`. */
+    private readonly xmlMaxBytes: number;
     /** The offset of the previous buffers. */
     private offset = 0;
 
@@ -159,12 +160,15 @@ export class Sniffer {
     resultType: ResultType = ResultType.DEFAULT;
 
     constructor({
-        maxBytes = DEFAULT_MAX_BYTES,
+        maxBytes,
         userEncoding,
         transportLayerEncodingLabel,
         defaultEncoding,
     }: SnifferOptions = {}) {
-        this.maxBytes = maxBytes;
+        // The HTML Standard suggests 1024 bytes, but many pages declare their charset later.
+        this.maxBytes = maxBytes ?? 16_384;
+        // In XML, a later `<meta>` is often part of a feed's content.
+        this.xmlMaxBytes = maxBytes ?? 1024;
 
         if (userEncoding) {
             this.setResult(userEncoding, ResultType.PASSED);
@@ -176,6 +180,19 @@ export class Sniffer {
         if (defaultEncoding) {
             this.setResult(defaultEncoding, ResultType.DEFAULT);
         }
+    }
+
+    /**
+     * @internal
+     * @returns Whether more input can no longer change `encoding`.
+     */
+    get done(): boolean {
+        return (
+            this.offset >= this.maxBytes ||
+            // A byte order mark overrides every other source, and takes up to three bytes.
+            (this.offset >= STRINGS.UTF8_BOM.length &&
+                this.resultType <= ResultType.META_TAG)
+        );
     }
 
     private setResult(label: string, type: ResultType): void {
@@ -304,11 +321,13 @@ export class Sniffer {
     }
 
     private stateBOM8(c: number): void {
-        if (
-            this.advanceSection(STRINGS.UTF8_BOM, c) &&
-            this.sectionIndex === STRINGS.UTF8_BOM.length
-        ) {
-            this.setResult("utf-8", ResultType.BOM);
+        if (this.advanceSection(STRINGS.UTF8_BOM, c)) {
+            if (this.sectionIndex === STRINGS.UTF8_BOM.length) {
+                this.setResult("utf-8", ResultType.BOM);
+            }
+        } else {
+            this.state = this.stateBeforeTag;
+            this.stateBeforeTag(c);
         }
     }
 
@@ -788,6 +807,7 @@ export class Sniffer {
     private stateXMLDeclaration(c: number): void {
         if (this.advanceSection(STRINGS.XML_DECLARATION, c)) {
             if (this.sectionIndex === STRINGS.XML_DECLARATION.length) {
+                this.maxBytes = this.xmlMaxBytes;
                 this.sectionIndex = 0;
                 this.state = this.stateXMLDeclarationBeforeEncoding;
             }

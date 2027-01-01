@@ -2,7 +2,6 @@ import { Transform, type TransformCallback } from "node:stream";
 
 import { TextDecoder } from "@exodus/bytes/encoding.js";
 
-import { DEFAULT_MAX_BYTES } from "./constants.js";
 import { getEncoding, Sniffer, type SnifferOptions } from "./sniffer.js";
 
 /**
@@ -23,21 +22,18 @@ export function decodeBuffer(
 /**
  * Decodes a stream of buffers into a stream of strings.
  *
- * Reads the first 1024 bytes and passes them to the sniffer. Once an encoding
- * has been determined, it decodes all buffered data and outputs the results.
+ * Holds the input until its encoding is certain, for at most `maxBytes`. Then
+ * it decodes all buffered data and outputs the results.
  */
 export class DecodeStream extends Transform {
     private readonly sniffer: Sniffer;
     private readonly buffers: Uint8Array[] = [];
     /** The TextDecoder instance. If set, we have determined the encoding. */
     private decoder: TextDecoder | undefined;
-    private readonly maxBytes: number;
-    private readBytes = 0;
 
     constructor(options?: SnifferOptions) {
         super({ decodeStrings: false, encoding: "utf-8" });
         this.sniffer = new Sniffer(options);
-        this.maxBytes = options?.maxBytes ?? DEFAULT_MAX_BYTES;
     }
 
     private getDecoder(): TextDecoder {
@@ -64,11 +60,10 @@ export class DecodeStream extends Transform {
         _encoding: string,
         callback: TransformCallback,
     ): void {
-        if (this.readBytes < this.maxBytes) {
+        if (!this.decoder) {
             this.sniffer.write(chunk);
-            this.readBytes += chunk.length;
 
-            if (this.readBytes < this.maxBytes) {
+            if (!this.sniffer.done) {
                 this.buffers.push(chunk);
                 callback();
                 return;

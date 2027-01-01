@@ -32,9 +32,10 @@ import { DecodeStream, getEncoding, decodeBuffer } from "encoding-sniffer";
  */
 const options = {
     /**
-     * The maximum number of bytes to sniff. Defaults to `1024`.
+     * The maximum number of bytes to sniff. Defaults to `16384`, or to `1024`
+     * if the first five bytes are `<?xml`. A value set here applies to both.
      */
-    maxBytes: 1024,
+    maxBytes: undefined,
     /**
      * The encoding specified by the user. If set, this will only be overridden
      * by a Byte Order Mark (BOM).
