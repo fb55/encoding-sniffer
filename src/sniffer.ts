@@ -178,6 +178,19 @@ export class Sniffer {
         }
     }
 
+    /**
+     * @internal
+     * @returns Whether more input can no longer change `encoding`.
+     */
+    get done(): boolean {
+        return (
+            this.offset >= this.maxBytes ||
+            // A byte order mark overrides every other source, and takes up to three bytes.
+            (this.offset >= STRINGS.UTF8_BOM.length &&
+                this.resultType <= ResultType.META_TAG)
+        );
+    }
+
     private setResult(label: string, type: ResultType): void {
         if (!(
             this.resultType === ResultType.DEFAULT || this.resultType > type
@@ -304,11 +317,13 @@ export class Sniffer {
     }
 
     private stateBOM8(c: number): void {
-        if (
-            this.advanceSection(STRINGS.UTF8_BOM, c) &&
-            this.sectionIndex === STRINGS.UTF8_BOM.length
-        ) {
-            this.setResult("utf-8", ResultType.BOM);
+        if (this.advanceSection(STRINGS.UTF8_BOM, c)) {
+            if (this.sectionIndex === STRINGS.UTF8_BOM.length) {
+                this.setResult("utf-8", ResultType.BOM);
+            }
+        } else {
+            this.state = this.stateBeforeTag;
+            this.stateBeforeTag(c);
         }
     }
 
