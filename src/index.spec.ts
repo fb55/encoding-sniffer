@@ -24,6 +24,7 @@ describe("DecodeStream", () => {
     });
 
     describe("Fixtures", () => {
+        // oxlint-disable-next-line node/no-sync -- The tests are registered while the file loads.
         const fixtureFiles = readdirSync(
             path.join(import.meta.dirname, "__fixtures__"),
         ).filter((file) => file.endsWith(".html"));

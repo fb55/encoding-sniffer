@@ -8,6 +8,7 @@ const META_CONTENT =
 
 const META_CHARSET = "<meta charset=iso-8859-2>";
 
+// oxlint-disable-next-line max-lines-per-function -- The tests of one class.
 describe("Sniffer", () => {
     it("should recognize XML", () => {
         const sniffer = new Sniffer();

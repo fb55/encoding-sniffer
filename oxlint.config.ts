@@ -166,34 +166,34 @@ export default defineConfig({
         ...off("no-magic-numbers", "id-length"),
         // Encoding names are spelled as in the WHATWG Encoding Standard (`UTF-8`), Node.js options included.
         ...off("unicorn/text-encoding-identifier-case"),
-        // Modern syntax and the runtime's features are fine.
-        ...off(
-            "no-ternary",
-            "no-nested-ternary",
-            "unicorn/no-nested-ternary",
-            "import/no-nodejs-modules",
-        ),
-        // Use the type-aware rule so returning an existing promise also counts.
+        // Contradicts unicorn/prefer-ternary.
+        ...off("no-ternary"),
+        // The package runs in Node.js.
+        ...off("import/no-nodejs-modules"),
+        // The type-aware rule below also accepts functions that return a promise.
         "require-await": "off",
         "typescript/require-await": "error",
+        // Files over 500 lines need a strong reason.
+        "max-lines": [
+            "error",
+            { max: 500, skipBlankLines: true, skipComments: true },
+        ],
         // Sizes, and orders that do not follow the code's structure.
-        ...off(
-            "max-statements",
-            "max-lines",
-            "max-lines-per-function",
-            "sort-keys",
-            "no-inline-comments",
-        ),
+        ...off("max-statements", "sort-keys"),
         // Title capitalization and test padding do not affect assertions.
         ...off(
             "vitest/prefer-lowercase-title",
             "vitest/padding-around-all",
             "vitest/padding-around-expect-groups",
         ),
-        // Oxfmt orders imports. Leave export order and module structure to each file.
+        "import/consistent-type-specifier-style": [
+            "error",
+            "prefer-top-level-if-only-type-imports",
+        ],
+        // Contradicts oxfmt, which sorts the imports.
+        ...off("sort-imports"),
+        // The public API is named exports, declared where they are defined.
         ...off(
-            "sort-imports",
-            "import/consistent-type-specifier-style",
             "import/no-named-export",
             "import/prefer-default-export",
             "import/group-exports",
@@ -205,12 +205,12 @@ export default defineConfig({
         ...off("jsdoc/require-param-type", "jsdoc/require-returns-type"),
         // Keep existing parameter types.
         ...off("typescript/prefer-readonly-parameter-types"),
-        // Keep Vitest's explicit imports and direct assertions.
-        ...off(
-            "vitest/prefer-expect-assertions",
-            "vitest/no-importing-vitest-globals",
-            "vitest/prefer-describe-function-title",
-        ),
+        // Would add `expect.assertions()` to every test.
+        ...off("vitest/prefer-expect-assertions"),
+        // Contradicts vitest/prefer-importing-vitest-globals.
+        ...off("vitest/no-importing-vitest-globals"),
+        // Contradicts vitest/valid-title.
+        ...off("vitest/prefer-describe-function-title"),
     },
     overrides: [
         {
@@ -231,11 +231,6 @@ export default defineConfig({
                     },
                 ],
             },
-        },
-        {
-            // Tests read their fixtures while the files load.
-            files: ["**/*.spec.ts"],
-            rules: { "node/no-sync": "off" },
         },
         {
             // Node.js streams pass callbacks to `_transform` and `_flush`.

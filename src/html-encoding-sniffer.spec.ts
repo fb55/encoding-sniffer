@@ -15,6 +15,7 @@ import { getEncoding as htmlEncodingSniffer } from "./index.js";
 
 function read(relative: string): Uint8Array {
     // Test that the module works with Uint8Arrays, not just Buffers:
+    // oxlint-disable-next-line node/no-sync -- The fixtures are read while the file loads.
     const buffer = fs.readFileSync(
         path.resolve(import.meta.dirname, "__fixtures__", relative),
     );
