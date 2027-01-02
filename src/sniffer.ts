@@ -542,8 +542,10 @@ export class Sniffer {
     }
 
     private stateAnyAttribName(c: number): void {
+        // The attribute before this one, or the start of this name, may have set the type.
+        this.attribType = AttribType.None;
+
         if (SPACE_CHARACTERS.has(c)) {
-            this.attribType = AttribType.None;
             this.state = this.stateAfterAttributeName;
         } else if (c === Chars.SLASH || c === Chars.GT) {
             this.state = this.stateBeforeTag;

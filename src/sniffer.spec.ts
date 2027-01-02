@@ -32,8 +32,15 @@ describe("Sniffer", () => {
         expect(sniffer.resultType).toBe(ResultType.META_TAG);
     });
 
-    it("should keep looking after a meta tag with an unknown charset", () => {
-        const buffer = Buffer.from(`<meta charset=bogus>${META_CHARSET}`);
+    it.each([
+        ["an unknown charset", "<meta charset=bogus>"],
+        [
+            "an unknown charset and another attribute",
+            "<meta charset=bogus><p class=utf-8>",
+        ],
+        ["an attribute that starts with charset", "<meta charsets=utf-8>"],
+    ])("should keep looking after %s", (_, html) => {
+        const buffer = Buffer.from(html + META_CHARSET);
         expect(getEncoding(buffer)).toBe("ISO-8859-2");
     });
 
